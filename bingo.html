@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Lunchtime Bingo – P1</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background-color: #f5f7fb;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+    }
+    h1 {
+      font-size: 1.6rem;
+      margin-top: 16px;
+      text-align: center;
+    }
+    p.instructions {
+      max-width: 640px;
+      text-align: center;
+      margin: 8px 16px 16px;
+      font-size: 0.95rem;
+    }
+    #controls {
+      margin: 8px 0 16px;
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    button {
+      padding: 8px 14px;
+      border-radius: 6px;
+      border: none;
+      font-size: 0.95rem;
+      cursor: pointer;
+      background-color: #2563eb;
+      color: #fff;
+    }
+    button.secondary {
+      background-color: #6b7280;
+    }
+    #board {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(90px, 1fr));
+      gap: 8px;
+      padding: 0 16px 24px;
+      width: 100%;
+      max-width: 420px;
+      box-sizing: border-box;
+    }
+    .tile {
+      background-color: #ffffff;
+      border-radius: 10px;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.08);
+      padding: 10px 6px;
+      text-align: center;
+      cursor: pointer;
+      transition: transform 0.1s ease, box-shadow 0.1s ease, background-color 0.1s ease, color 0.1s ease;
+    }
+    .tile:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 4px 10px rgba(0,0,0,0.12);
+    }
+    .tile .emoji {
+      font-size: 2rem;
+      display: block;
+      margin-bottom: 4px;
+    }
+    .tile .label {
+      font-weight: bold;
+      font-size: 0.9rem;
+    }
+    .tile.free {
+      background-color: #fee2e2;
+    }
+    .tile.marked {
+      background-color: #22c55e;
+      color: #ffffff;
+      box-shadow: 0 2px 5px rgba(16,185,129,0.6);
+    }
+    #status {
+      margin-bottom: 10px;
+      font-weight: bold;
+      color: #166534;
+      min-height: 1.2em;
+      text-align: center;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .tile {
+        transition: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <h1>Lunchtime Bingo</h1>
+  <p class="instructions">
+    Tap the squares when you hear the sentence (for example: <em>“At lunchtime I wash my hands.”</em>).
+    When you get 3 in a row, shout <strong>“LUNCHTIME!”</strong>
+  </p>
+
+  <div id="controls">
+    <button id="new-board">New Board</button>
+    <button id="clear-marks" class="secondary">Clear Marks</button>
+  </div>
+
+  <div id="status"></div>
+
+  <div id="board">
+    <!-- Tiles injected by JavaScript -->
+  </div>
+
+  <script>
+    // Same card set as your lunchtime routine app (subset used for board)
+    const allCards = [
+      { id: 'wash',    emoji: '🧼', label: 'wash hands' },
+      { id: 'eat',     emoji: '🍎', label: 'eat lunch' },
+      { id: 'play',    emoji: '🌳', label: 'play outside' },
+      { id: 'drink',   emoji: '💧', label: 'drink water' },
+      { id: 'friends', emoji: '👫', label: 'sit with friends' },
+      { id: 'lineup',  emoji: '🚶', label: 'line up' },
+      { id: 'tidy',    emoji: '🧹', label: 'tidy up' },
+      { id: 'packed',  emoji: '🧺', label: 'packed lunch' },
+      { id: 'toilet',  emoji: '🚻', label: 'go to the toilet' },
+      { id: 'choose',  emoji: '🍽️', label: 'choose school lunch' },
+      { id: 'coat-on', emoji: '🧥', label: 'put on coat' },
+      { id: 'coat-off',emoji: '🧥', label: 'take off coat' },
+      { id: 'quiet',   emoji: '🤫', label: 'sit quietly' },
+      { id: 'thanks',  emoji: '🙏', label: 'say thank you' },
+      { id: 'bin',     emoji: '🗑️', label: 'put rubbish in bin' },
+      { id: 'adult',   emoji: '👩‍🏫', label: 'talk to an adult' },
+      { id: 'game',    emoji: '🎲', label: 'play a game' },
+      { id: 'read',    emoji: '📖', label: 'read a book' }
+    ];
+
+    const boardEl = document.getElementById('board');
+    const statusEl = document.getElementById('status');
+
+    // Utility: shuffle array
+    function shuffle(arr) {
+      const a = arr.slice();
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    function buildBoard() {
+      statusEl.textContent = '';
+      boardEl.innerHTML = '';
+
+      // Pick 8 random cards and add a FREE centre
+      const shuffled = shuffle(allCards);
+      const chosen = shuffled.slice(0, 8);
+
+      // Positions 0–8, centre is 4
+      const tiles = [];
+
+      for (let i = 0; i < 9; i++) {
+        if (i === 4) {
+          tiles.push({
+            id: 'free',
+            emoji: '⭐',
+            label: 'FREE',
+            free: true
+          });
+        } else {
+          tiles.push(chosen.shift());
+        }
+      }
+
+      tiles.forEach((card, index) => {
+        const div = document.createElement('div');
+        div.className = 'tile';
+        if (card.free) {
+          div.classList.add('free', 'marked'); // centre is pre-marked
+        }
+        div.dataset.index = index;
+        div.innerHTML = `
+          <span class="emoji">${card.emoji}</span>
+          <span class="label">${card.label}</span>
+        `;
+        div.addEventListener('click', () => {
+          // Don’t unmark FREE; leave it always on
+          if (card.free) return;
+          div.classList.toggle('marked');
+          checkForBingo();
+        });
+        boardEl.appendChild(div);
+      });
+    }
+
+    function clearMarks() {
+      statusEl.textContent = '';
+      document.querySelectorAll('.tile').forEach(tile => {
+        if (tile.classList.contains('free')) {
+          tile.classList.add('marked');
+        } else {
+          tile.classList.remove('marked');
+        }
+      });
+    }
+
+    function checkForBingo() {
+      const tiles = Array.from(document.querySelectorAll('.tile'));
+      const isMarked = i => tiles[i].classList.contains('marked');
+
+      const lines = [
+        [0,1,2],
+        [3,4,5],
+        [6,7,8],
+        [0,3,6],
+        [1,4,7],
+        [2,5,8],
+        [0,4,8],
+        [2,4,6]
+      ];
+
+      const hasLine = lines.some(line => line.every(isMarked));
+
+      if (hasLine) {
+        statusEl.textContent = 'BINGO! LUNCHTIME!';
+      } else {
+        statusEl.textContent = '';
+      }
+    }
+
+    document.getElementById('new-board').addEventListener('click', buildBoard);
+    document.getElementById('clear-marks').addEventListener('click', clearMarks);
+
+    // Initial board
+    buildBoard();
+  </script>
+</body>
+</html>
